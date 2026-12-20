@@ -1,33 +1,39 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/png" href="DerGhanLogo.png">
+  <link rel="icon" type="image/png" href="assets/DerGhanLogo.png">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hotel Reports</title>
+  <title>Reports — Der Ghan Motel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="reports.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/reports.css" />
 </head>
 <body>
+<header id="app-header"></header>
 
-<div class="reports-container">
+<div class="shell">
+  <aside id="sidebar"></aside>
+
+  <main class="page reports-container">
 
   <div class="reports-header">
-    <a href="index.html" class="back-btn">← Back</a>
-    <h1>Sales Report</h1>
+    <h1 id="reports-heading">Sales Report</h1>
+    <button class="btn btn-primary" id="export-btn" disabled title="Download every booking in this report as a spreadsheet">Export to Excel (CSV)</button>
   </div>
 
   <!-- Range tabs -->
   <div class="range-tabs">
     <button class="range-tab active" data-range="today">Today</button>
+    <button class="range-tab" data-range="week">This Week</button>
     <button class="range-tab" data-range="month">This Month</button>
     <button class="range-tab" data-range="year">This Year</button>
     <button class="range-tab" data-range="custom">Custom Range</button>
+    <button class="range-tab" data-range="tot">TOT (Room Tax)</button>
   </div>
 
-  <!-- Custom range picker (hidden until Custom tab selected) -->
+  <!-- Custom range picker (hidden until Custom or TOT tab selected) -->
   <div class="range-bar" id="custom-range-bar" style="display:none;">
     <div class="form-group">
       <label>From</label>
@@ -41,7 +47,7 @@
   </div>
 
   <!-- Summary table -->
-  <div class="table-wrap">
+  <div class="table-wrap" id="sales-section">
     <div class="report-label" id="report-label">Loading…</div>
     <table id="summary-table">
       <thead>
@@ -59,7 +65,28 @@
     </table>
     <div class="revenue-total" id="revenue-total" style="display:none;">
       Total Revenue: <span id="total-revenue-val">$0.00</span>
+      <div id="revenue-split" style="font-size:.8rem; font-weight:500; color:var(--text-muted); margin-top:.25rem;"></div>
     </div>
+  </div>
+
+  <!-- TOT (transient occupancy / room tax) report -->
+  <div class="table-wrap" id="tot-section" style="display:none;">
+    <div class="report-label" id="tot-label">Room tax</div>
+    <div class="tot-summary" id="tot-summary"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Check-In</th>
+          <th>Room</th>
+          <th>Guest</th>
+          <th>Nights</th>
+          <th>Room Revenue</th>
+          <th>Room Tax</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody id="tot-body"></tbody>
+    </table>
   </div>
 
   <!-- Detail panel -->
@@ -77,20 +104,23 @@
             <th>Check-Out</th>
             <th>Nights</th>
             <th>Total Paid</th>
+            <th>Payment</th>
             <th>Notes</th>
           </tr>
         </thead>
         <tbody id="detail-body">
-          <tr><td colspan="6" class="empty-msg">Select a room to view details.</td></tr>
+          <tr><td colspan="7" class="empty-msg">Select a room to view details.</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
+  </main>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase.js"></script>
-<script src="reports.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="js/supabase.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/reports.js"></script>
 </body>
 </html>

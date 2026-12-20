@@ -1,10 +1,6 @@
 body { padding: 0; }
 
-.reports-container {
-	max-width: 1100px;
-	margin: 0 auto;
-	padding: 2rem;
-}
+.reports-container { max-width: 1150px; }
 
 .reports-header {
     display: flex;
@@ -13,7 +9,7 @@ body { padding: 0; }
 	margin-bottom: 2rem;
 }
 
-.reports-header h1 { font-size: 1.2rem; font-weight: 700; }
+.reports-header h1 { font-size: 1.5rem; font-weight: 800; }
 
 .back-btn {
 	background: var(--surface-2);
@@ -142,7 +138,7 @@ tbody td {
 	font-size: .72rem;
 	font-weight: 600;
 	padding: 3px 8px;
-	border-radius: 20px;
+	border-radius: var(--radius-sm);
 	text-transform: uppercase;
 }
 .pill-occupied  { background: rgba(108,143,255,.15); color: var(--booked); }
@@ -190,3 +186,22 @@ tbody td {
 	background: var(--surface-2);
 }
 .revenue-total span { color: var(--accent); font-weight: 700; font-size: 1rem; }
+/* Status pills reuse the room status colours */
+.status-pill.st-available { background: var(--available-tag); color: var(--available-ink); }
+.status-pill.st-occupied  { background: var(--occupied-tag);  color: var(--occupied-ink); }
+.status-pill.st-reserved  { background: var(--reserved-tag);  color: var(--reserved-ink); }
+.status-pill.st-down      { background: var(--down-tag);      color: var(--down-ink); }
+.status-pill.st-cleaning  { background: var(--cleaning-tag);  color: var(--cleaning-ink); }
+.room-link { color: var(--text); text-decoration: none; }
+.room-link:hover { color: var(--accent); text-decoration: underline; }
+
+/* TOT summary */
+.tot-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
+.tot-summary div { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .7rem .9rem; display: flex; flex-direction: column; gap: .2rem; }
+.tot-summary span { font-size: .75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.tot-summary strong { font-size: 1.25rem; }
+.tot-summary .hl { background: var(--accent-dim); border-color: var(--accent); }
+.tot-summary .hl strong { color: var(--accent); }
+.tot-summary p { grid-column: 1 / -1; }
+
+#export-btn { margin-left: auto; }

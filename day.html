@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/png" href="assets/DerGhanLogo.png">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rooms for the Day — Der Ghan Motel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header id="app-header"></header>
+
+  <div class="shell">
+    <aside id="sidebar"></aside>
+
+    <main class="page page-day">
+      <a href="index.html" class="back-link" id="back-cal">&#8249; Back to calendar</a>
+
+      <!-- Southwest-style day strip -->
+      <div class="day-strip">
+        <button class="strip-arrow" id="strip-prev" aria-label="Previous days">&#8249;</button>
+        <div class="strip-days" id="strip-days"></div>
+        <button class="strip-arrow" id="strip-next" aria-label="Next days">&#8250;</button>
+      </div>
+
+      <div class="day-toolbar">
+        <div>
+          <p class="toolbar-label">Show</p>
+          <div class="filter-pills" id="filter-pills"></div>
+        </div>
+        <div class="sort-box">
+          <label for="sort-by" class="toolbar-label">Sort by</label>
+          <select id="sort-by">
+            <option value="number">Room number</option>
+            <option value="status">Status</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="day-heading">
+        <h1 id="day-title"></h1>
+        <div class="status-key">
+          <span><i class="key st-available"></i>Available</span>
+          <span><i class="key st-occupied"></i>Occupied</span>
+          <span><i class="key st-reserved"></i>Reserved, not checked in</span>
+          <span><i class="key st-cleaning"></i>Needs cleaning</span>
+          <span><i class="key st-down"></i>Room down</span>
+        </div>
+      </div>
+      <div id="day-events"></div>
+
+      <div class="room-list" id="room-list">
+        <p class="state-message">Loading rooms…</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/day.js"></script>
+</body>
+</html>

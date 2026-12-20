@@ -1,170 +1,82 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/png" href="DerGhanLogo.png">
+  <link rel="icon" type="image/png" href="assets/DerGhanLogo.png">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hotel Check-In</title>
-  <button class="btn btn-ghost" id="logout-btn" style="font-size:.8rem; padding:.4rem .9rem;">
-  Log Out</button>
+  <title>Monthly Room Calendar — Der Ghan Motel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <header id="app-header"></header>
 
-  <!-- ── Header ── -->
-  <header>
-    <h1>Der Ghan Motel</h1>
-    <span id="today-label"></span>
-  </header>
+  <div class="shell">
+    <aside id="sidebar"></aside>
 
-  <!-- ── Main layout ── -->
-  <main>
+    <main class="page">
+      <div class="page-title">
+        <h1>Monthly Room Calendar</h1>
+        <p class="muted">Each day shows how many of the motel's rooms are still open to book. Click a day to see every room.</p>
+      </div>
 
-    <!-- Left: Calendar -->
-    <div id="calendar-panel">
-      <div class="cal-nav">
-        <button id="prev-month">&#8249;</button>
+      <div class="month-nav">
+        <button class="btn btn-ghost" id="prev-month">&#9664; Previous Month</button>
         <h2 id="cal-title"></h2>
-        <button id="next-month">&#8250;</button>
+        <button class="btn btn-ghost" id="next-month">Next Month &#9654;</button>
       </div>
-
-      <!-- Report buttons -->
-    
-
-      <!-- Day-of-week labels -->
-      <div id="cal-grid" class="cal-grid">
-        <div class="cal-day-label">Su</div>
-        <div class="cal-day-label">Mo</div>
-        <div class="cal-day-label">Tu</div>
-        <div class="cal-day-label">We</div>
-        <div class="cal-day-label">Th</div>
-        <div class="cal-day-label">Fr</div>
-        <div class="cal-day-label">Sa</div>
-      </div>
-
-      <!-- Legend -->
-      <div class="legend">
-        <div class="legend-item">
-          <div class="legend-dot" style="background:var(--free)"></div> Available
-        </div>
-        <div class="legend-item">
-          <div class="legend-dot" style="background:var(--booked)"></div> Booked
-        </div>
-        <div class="legend-item">
-          <div class="legend-dot" style="background:var(--long-stay)"></div> Long Stay
-        </div>
-        <div class="legend-item">
-          <div class="legend-dot" style="background:var(--checkout)"></div> Checked Out
-        </div>
-        <div class="legend-item">
-          <div class="legend-dot" style="background:var(--pending)"></div> Pending
+      <div class="month-tools">
+        <button class="btn btn-link" id="this-month">Jump to this month</button>
+        <div class="avail-legend">
+          <span><i class="dot lvl-high"></i>Plenty open</span>
+          <span><i class="dot lvl-mid"></i>Filling up</span>
+          <span><i class="dot lvl-low"></i>Almost full</span>
+          <span><i class="dot lvl-none"></i>Sold out</span>
         </div>
       </div>
 
-        <div style="display:flex; flex-direction:column; gap:.5rem; margin-top:1rem;">
-        <p style="font-size:.75rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:.04em;">Reports</p>
-        <a href="reports.html?range=today" class="btn btn-ghost" style="text-align:center; text-decoration:none;"> Today's Sales</a>
-        <a href="reports.html?range=month" class="btn btn-ghost" style="text-align:center; text-decoration:none;"> This Month</a>
-        <a href="reports.html?range=year" class="btn btn-ghost" style="text-align:center; text-decoration:none;"> This Year</a>
-        <a href="reports.html?range=custom" class="btn btn-ghost" style="text-align:center; text-decoration:none;"> Custom Range</a>
-      </div>
-    </div>
-
-    
-
-    <!-- Right: Rooms for selected day -->
-    <div id="rooms-panel">
-      <h2 id="rooms-title">Select a day to view rooms</h2>
-      <div id="rooms-grid" class="rooms-grid">
-        <div class="state-message">
-          <div class="icon">📅</div>
-          <p>Click a day on the calendar<br>to see room availability.</p>
+      <div class="month-cal">
+        <div class="month-head">
+          <div>Sunday</div><div>Monday</div><div>Tuesday</div><div>Wednesday</div>
+          <div>Thursday</div><div>Friday</div><div>Saturday</div>
         </div>
+        <div class="month-grid" id="cal-grid"></div>
       </div>
-    </div>
+      <p class="error-banner" id="cal-error" hidden></p>
+    </main>
+  </div>
 
-  </main>
-
-  <!-- ── New Booking Modal ── -->
-  <div id="booking-modal" class="modal-overlay">
-    <div class="modal">
-      <h3 id="modal-room-title">Book Room</h3>
-
-      <form id="booking-form">
-        <div class="form-group">
-          <label for="f-name">Guest Name *</label>
-          <input id="f-name" type="text" placeholder="Full name" required />
-        </div>
-
+  <!-- Special events -->
+  <div id="events-modal" class="modal-overlay">
+    <div class="modal" role="dialog" aria-labelledby="events-title">
+      <h3 id="events-title">Special Events</h3>
+      <p class="muted small">Events show on the calendar so staff can plan for busy days.</p>
+      <ul class="event-list" id="event-list"></ul>
+      <form id="event-form" class="event-form">
         <div class="form-row">
           <div class="form-group">
-            <label for="f-email">Email</label>
-            <input id="f-email" type="email" placeholder="email@example.com" />
+            <label for="ev-date">Date *</label>
+            <input id="ev-date" type="date" required />
           </div>
           <div class="form-group">
-            <label for="f-phone">Phone</label>
-            <input id="f-phone" type="tel" placeholder="+1-555-0100" />
+            <label for="ev-title">Event *</label>
+            <input id="ev-title" type="text" placeholder="e.g. County Fair" maxlength="80" required />
           </div>
         </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="f-checkin">Check-In *</label>
-            <input id="f-checkin" type="date" required />
-          </div>
-          <div class="form-group">
-            <label for="f-checkout">Check-Out *</label>
-            <input id="f-checkout" type="number" min="1" placeholder="e.g. 3" required />
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="f-total">Total Amount ($) *</label>
-            <input id="f-total" type="number" min="0" step="0.01" placeholder="e.g. 240.00" required />
-          </div>
-          <div class="form-group">
-            <label for="f-payment">Payment Type</label>
-            <select id="f-payment">
-              <option value="" disabled selected>Select...</option>
-              <option value="cash">Cash</option>
-              <option value="card">Card</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="f-notes">Notes</label>
-          <textarea id="f-notes" rows="2" placeholder="Any special requests…"></textarea>
-        </div>
-
         <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" id="modal-close">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Booking</button>
+          <button type="button" class="btn btn-ghost" id="events-close">Close</button>
+          <button type="submit" class="btn btn-primary">Add Event</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Supabase SDK -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- Your files -->
-  <script src="supabase.js"></script>
-  <script>
-  db.auth.getSession().then(({ data }) => {
-    if (!data.session) window.location.href = 'login.html';
-  });
-</script>
-  <script src="app.js"></script>
-
-  <script>
-    // Show today's date in the header
-    document.getElementById('today-label').textContent =
-      new Date().toLocaleDateString('default', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
-  </script>
-
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/calendar.js"></script>
 </body>
 </html>
