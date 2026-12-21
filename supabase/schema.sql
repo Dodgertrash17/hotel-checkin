@@ -83,6 +83,26 @@ create table if not exists public.staff (
 -- Add a staff member after creating their login:
 --   insert into public.staff (user_id) select id from auth.users where email = 'name@example.com';
 
+-- 6. DAMAGE / REPAIR LOG  (cleaning staff report broken things;
+--    a report can take the room out of service until it is marked fixed)
+create table if not exists public.maintenance_reports (
+  id           uuid primary key default gen_random_uuid(),
+  room_id      uuid not null references public.rooms(id) on delete cascade,
+  category     text not null
+                 check (category in ('remote','tv','furniture','plumbing','electrical','heating-ac','appliance','other')),
+  description  text not null check (char_length(description) between 1 and 1000),
+  reported_by  text not null check (char_length(reported_by) between 1 and 80),
+  shut_down    boolean not null default true,
+  status       text not null default 'open' check (status in ('open','fixed')),
+  created_at   timestamptz not null default now(),
+  created_by   uuid default auth.uid() references auth.users(id) on delete set null,
+  fixed_at     timestamptz,
+  fixed_by     text check (fixed_by is null or char_length(fixed_by) <= 80),
+  fix_notes    text check (fix_notes is null or char_length(fix_notes) <= 1000)
+);
+create index if not exists maintenance_reports_room_status_idx on public.maintenance_reports (room_id, status);
+create index if not exists maintenance_reports_created_idx     on public.maintenance_reports (created_at desc);
+
 create or replace function public.is_staff() returns boolean
 language sql stable security definer set search_path = ''
 as $$ select exists (select 1 from public.staff where user_id = (select auth.uid())) $$;
@@ -97,6 +117,7 @@ alter table public.guests         enable row level security;
 alter table public.bookings       enable row level security;
 alter table public.special_events enable row level security;
 alter table public.staff          enable row level security;
+alter table public.maintenance_reports enable row level security;
 
 create policy "staff full access" on public.rooms          for all to authenticated
   using ((select public.is_staff())) with check ((select public.is_staff()));
@@ -106,12 +127,14 @@ create policy "staff full access" on public.bookings       for all to authentica
   using ((select public.is_staff())) with check ((select public.is_staff()));
 create policy "staff full access" on public.special_events for all to authenticated
   using ((select public.is_staff())) with check ((select public.is_staff()));
+create policy "staff full access" on public.maintenance_reports for all to authenticated
+  using ((select public.is_staff())) with check ((select public.is_staff()));
 create policy "staff can see own row" on public.staff for select to authenticated
   using (user_id = (select auth.uid()));
 
 -- Logged-out visitors get nothing; logged-in users get only row-level access
-revoke all on public.rooms, public.guests, public.bookings, public.special_events, public.staff from anon;
-revoke truncate, references, trigger on public.rooms, public.guests, public.bookings, public.special_events, public.staff from authenticated;
+revoke all on public.rooms, public.guests, public.bookings, public.special_events, public.staff, public.maintenance_reports from anon;
+revoke truncate, references, trigger on public.rooms, public.guests, public.bookings, public.special_events, public.staff, public.maintenance_reports from authenticated;
 revoke insert, update, delete on public.staff from authenticated;
 
 -- ============================================================

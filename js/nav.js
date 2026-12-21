@@ -9,6 +9,8 @@ const SIDEBAR_LINKS = [
   { href: 'index.html', label: 'Monthly Room Calendar', page: 'index' },
   { href: `day.html?date=${localDateStr()}`, label: "Today's Rooms", page: 'day' },
   { href: 'room.html', label: 'Room Status Update', page: 'room' },
+  { section: 'Housekeeping' },
+  { href: 'maintenance.html', label: 'Damage / Repair Log', page: 'maintenance' },
   { section: 'Reports' },
   { href: 'reports.html?range=today',  label: 'Today',      page: 'reports', range: 'today'  },
   { href: 'reports.html?range=week',   label: 'This Week',  page: 'reports', range: 'week'   },

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/png" href="assets/DerGhanLogo.png">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Damage / Repair Log — Der Ghan Motel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header id="app-header"></header>
+
+  <div class="shell">
+    <aside id="sidebar"></aside>
+
+    <main class="page">
+      <div class="page-title">
+        <h1>Damage / Repair Log</h1>
+        <p class="muted">Found something broken while cleaning? Log it here. The room is taken out of service until the problem is marked fixed.</p>
+      </div>
+
+      <div class="maint-layout">
+        <!-- Report form -->
+        <section class="rcard maint-form-card">
+          <h2>Report a problem</h2>
+          <form id="maint-form" class="maint-form" novalidate>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="m-room">Room *</label>
+                <select id="m-room" required></select>
+              </div>
+              <div class="form-group">
+                <label for="m-name">Your name *</label>
+                <input id="m-name" type="text" maxlength="80" autocomplete="name" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <span class="field-label">What is broken? *</span>
+              <div class="cat-pills" id="m-cats" role="radiogroup" aria-label="Problem type"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="m-desc">Describe the problem *</label>
+              <textarea id="m-desc" rows="3" maxlength="1000" placeholder="e.g. Toilet keeps running, handle is loose" required></textarea>
+            </div>
+
+            <label class="check-line">
+              <input type="checkbox" id="m-shut" checked />
+              <span><strong>Shut the room down</strong> until this is fixed (it can't be booked)</span>
+            </label>
+
+            <p class="error-banner" id="m-error" hidden></p>
+            <p class="ok-banner" id="m-ok" hidden></p>
+
+            <div class="modal-actions">
+              <button type="submit" class="btn btn-primary" id="m-submit">Log Problem</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Rooms currently down -->
+        <section class="rcard maint-down-card">
+          <h2>Rooms shut down</h2>
+          <div id="down-list"><p class="muted small">Loading…</p></div>
+        </section>
+      </div>
+
+      <!-- The log -->
+      <section class="maint-log">
+        <div class="history-head">
+          <h3>Problem log</h3>
+          <div class="history-tools">
+            <div class="filter-pills" id="status-pills"></div>
+            <select id="room-filter" aria-label="Room"></select>
+          </div>
+        </div>
+        <div id="log-list"><p class="state-message">Loading…</p></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/maintenance.js"></script>
+</body>
+</html>

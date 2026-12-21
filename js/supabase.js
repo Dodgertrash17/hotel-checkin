@@ -289,6 +289,83 @@ async function deleteEvent(id) {
   return null;
 }
 
+// ── Damage / repair log ──────────────────────────────────────
+//  Cleaning staff log anything broken in a room. A report can shut the
+//  room down (rooms.out_of_service) until every such report is fixed.
+
+const MAINT_CATEGORIES = {
+  remote:       'TV remote',
+  tv:           'TV',
+  furniture:    'Furniture',
+  plumbing:     'Plumbing (toilet, sink, shower)',
+  electrical:   'Lights / outlets',
+  'heating-ac': 'Heating / AC',
+  appliance:    'Fridge / microwave',
+  other:        'Other',
+};
+
+function maintCategoryLabel(c) { return MAINT_CATEGORIES[c] || c; }
+
+// Short text shown as the room's "down" reason
+function maintDownNote(r) {
+  const text = `${maintCategoryLabel(r.category)}: ${r.description}`;
+  return text.length > 140 ? text.slice(0, 137) + '…' : text;
+}
+
+// Reports newest first. status: 'open' | 'fixed' | null (all). Returns null on error.
+async function getMaintenanceReports({ status = null, roomId = null, limit = 500 } = {}) {
+  let q = db
+    .from('maintenance_reports')
+    .select('*, rooms ( id, room_number, out_of_service )')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (status) q = q.eq('status', status);
+  if (roomId) q = q.eq('room_id', roomId);
+  const { data, error } = await q;
+  if (error) { console.error('getMaintenanceReports:', error); return null; }
+  return data;
+}
+
+// Log a problem; when shut_down is true the room is taken out of service.
+// Returns an error message or null.
+async function logMaintenanceReport({ room_id, category, description, reported_by, shut_down }) {
+  const row = { room_id, category, description, reported_by, shut_down: !!shut_down };
+  const { data, error } = await db.from('maintenance_reports').insert([row]).select();
+  if (error) { console.error('logMaintenanceReport:', error); return error.message; }
+  if (shut_down) {
+    const roomErr = await updateRoom(room_id, { out_of_service: true, out_of_service_note: maintDownNote(data[0]) });
+    if (roomErr) return 'The problem was logged, but the room could not be shut down: ' + roomErr;
+  }
+  return null;
+}
+
+// Mark a report fixed. If no other open report is keeping the room shut,
+// the room goes back in service. Returns { error } or { reopened }.
+async function markMaintenanceFixed(report, { fixed_by, fix_notes }) {
+  const { error } = await db
+    .from('maintenance_reports')
+    .update({ status: 'fixed', fixed_at: new Date().toISOString(), fixed_by, fix_notes: fix_notes || null })
+    .eq('id', report.id);
+  if (error) { console.error('markMaintenanceFixed:', error); return { error: error.message }; }
+  if (!report.shut_down) return { reopened: false };
+
+  const { data: stillOpen, error: openErr } = await db
+    .from('maintenance_reports')
+    .select('*')
+    .eq('room_id', report.room_id)
+    .eq('status', 'open')
+    .eq('shut_down', true)
+    .order('created_at', { ascending: false });
+  if (openErr) { console.error('markMaintenanceFixed (open):', openErr); return { error: 'Marked fixed, but could not check the room: ' + openErr.message }; }
+
+  const fields = stillOpen.length === 0
+    ? { out_of_service: false, out_of_service_note: null }
+    : { out_of_service: true, out_of_service_note: maintDownNote(stillOpen[0]) };
+  const roomErr = await updateRoom(report.room_id, fields);
+  if (roomErr) return { error: 'Marked fixed, but the room status could not be updated: ' + roomErr };
+  return { reopened: stillOpen.length === 0 };
+}
+
 // Tax contained in a tax-included amount
 function taxIncluded(total) {
   return Math.round((Number(total || 0) - Number(total || 0) / (1 + TAX_RATE)) * 100) / 100;

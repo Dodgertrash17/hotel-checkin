@@ -68,7 +68,10 @@ async function load() {
   body.innerHTML = '<p class="state-message">Loading…</p>';
 
   // Bookings from 30 days before (to show recent history) to a year ahead
-  const roomBookings = await getBookingsBetween(addDays(selectedDate, -30), addDays(selectedDate, 366), room.id);
+  const [roomBookings, openProblems] = await Promise.all([
+    getBookingsBetween(addDays(selectedDate, -30), addDays(selectedDate, 366), room.id),
+    getMaintenanceReports({ status: 'open', roomId: room.id }),
+  ]);
   if (token !== loadToken) return;
   if (roomBookings === null) {
     body.innerHTML = '<p class="error-banner">Could not load this room. Check your connection and refresh.</p>';
@@ -98,6 +101,7 @@ async function load() {
     </div>
     <section class="rcard rcard-details ${st.cls}" id="details-card"></section>
     <div class="room-actions" id="room-actions"></div>
+    <section class="upcoming room-problems" id="room-problems"></section>
     <section class="upcoming">
       <h3>Current &amp; upcoming stays</h3>
       <div id="upcoming-list"></div>
@@ -117,7 +121,8 @@ async function load() {
 
   renderStatusCard(room, booking, status, roomBookings);
   renderDetails(booking);
-  renderActions(room, booking, status);
+  renderActions(room, booking, status, openProblems || []);
+  renderProblems(room, openProblems);
   renderUpcoming(roomBookings);
   loadHistory(room, token);
 }
@@ -199,7 +204,30 @@ function actionButton(label, cls, handler, title = '') {
   return b;
 }
 
-function renderActions(room, booking, status) {
+function renderProblems(room, openProblems) {
+  const el = document.getElementById('room-problems');
+  const reportLink = `maintenance.html?room=${encodeURIComponent(room.room_number)}`;
+  if (openProblems === null) {
+    el.innerHTML = '<h3>Damage / repairs</h3><p class="muted small">Could not load the damage log.</p>';
+    return;
+  }
+  if (openProblems.length === 0) {
+    el.innerHTML = `<h3>Damage / repairs</h3><p class="muted small">No open problems. <a href="${reportLink}">Report a problem</a></p>`;
+    return;
+  }
+  el.innerHTML = `<h3>Open problems (${openProblems.length})</h3><ul></ul>
+    <a class="small" href="${reportLink}">Open the damage log to mark these fixed or report another problem</a>`;
+  const ul = el.querySelector('ul');
+  openProblems.forEach(p => {
+    const li = document.createElement('li');
+    li.innerHTML = `<strong>${escapeHtml(maintCategoryLabel(p.category))}</strong>: <span></span>
+      <div class="muted small">Reported by ${escapeHtml(p.reported_by)}${p.shut_down ? ' · room shut down' : ''}</div>`;
+    li.querySelector('span').textContent = p.description;
+    ul.appendChild(li);
+  });
+}
+
+function renderActions(room, booking, status, openProblems = []) {
   const el = document.getElementById('room-actions');
   const today = localDateStr();
   if (room.needs_cleaning) {
@@ -248,12 +276,17 @@ function renderActions(room, booking, status) {
   }
   if (room.out_of_service) {
     el.appendChild(actionButton('Mark room back in service', 'btn-ghost', async () => {
+      const blocking = openProblems.filter(p => p.shut_down).length;
+      if (blocking && !confirm(`Room ${room.room_number} has ${blocking} open problem${blocking !== 1 ? 's' : ''} in the damage log. Put it back in service anyway? (The problems stay open in the log.)`)) return;
       const err = await updateRoom(room.id, { out_of_service: false, out_of_service_note: null });
       if (err) { alert('Could not update room: ' + err); return; }
       room.out_of_service = false; room.out_of_service_note = null;
       load();
     }));
   } else {
+    el.appendChild(actionButton('Report a problem', 'btn-danger-soft', () => {
+      location.href = `maintenance.html?room=${encodeURIComponent(room.room_number)}`;
+    }, 'Log something broken and shut the room down until it is fixed'));
     el.appendChild(actionButton('Mark room down', 'btn-ghost', async () => {
       const note = prompt(`Why is Room ${room.room_number} down? (e.g. plumbing repair)`, '');
       if (note === null) return;
