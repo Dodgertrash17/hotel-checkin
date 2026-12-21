@@ -26,33 +26,20 @@
         <button class="strip-arrow" id="strip-next" aria-label="Next days">&#8250;</button>
       </div>
 
-      <div class="day-toolbar">
-        <div>
-          <p class="toolbar-label">Show</p>
-          <div class="filter-pills" id="filter-pills"></div>
-        </div>
+      <div class="day-bar">
+        <h1 id="day-title"></h1>
+        <div class="filter-pills" id="filter-pills" aria-label="Highlight rooms"></div>
         <div class="sort-box">
-          <label for="sort-by" class="toolbar-label">Sort by</label>
+          <label for="sort-by" class="toolbar-label">Sort</label>
           <select id="sort-by">
             <option value="number">Room number</option>
             <option value="status">Status</option>
           </select>
         </div>
       </div>
-
-      <div class="day-heading">
-        <h1 id="day-title"></h1>
-        <div class="status-key">
-          <span><i class="key st-available"></i>Available</span>
-          <span><i class="key st-occupied"></i>Occupied</span>
-          <span><i class="key st-reserved"></i>Reserved, not checked in</span>
-          <span><i class="key st-cleaning"></i>Needs cleaning</span>
-          <span><i class="key st-down"></i>Room down</span>
-        </div>
-      </div>
       <div id="day-events"></div>
 
-      <div class="room-list" id="room-list">
+      <div class="room-grid" id="room-list">
         <p class="state-message">Loading rooms…</p>
       </div>
     </main>

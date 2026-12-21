@@ -239,7 +239,7 @@ function renderActions(room, booking, status, openProblems = []) {
     }));
   }
   if ((status === 'available' || status === 'cleaning') && selectedDate >= today) {
-    el.appendChild(actionButton('+ Book this room', 'btn-primary', () => openBookingModal(room, selectedDate, load)));
+    el.appendChild(actionButton('+ Book this room', 'btn-primary', () => openBookingModal(room, selectedDate, async () => { await load(); refreshArrivals(); })));
   }
   if (booking && booking.status !== 'checked-out') {
     if (status === 'reserved' && booking.check_in <= today) {
@@ -247,6 +247,7 @@ function renderActions(room, booking, status, openProblems = []) {
         const err = await checkInBooking(booking.id);
         if (err) { alert('Could not check in: ' + err); return; }
         load();
+        refreshArrivals();
       }));
     }
     if (status === 'occupied') {

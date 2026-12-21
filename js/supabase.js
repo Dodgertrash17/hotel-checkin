@@ -265,6 +265,17 @@ async function cancelBooking(bookingId) {
   return null;
 }
 
+// Guests whose stay starts on `date` (not cancelled), by room number
+async function getArrivals(date) {
+  const { data, error } = await db
+    .from('bookings')
+    .select('id, status, check_in, check_out, rooms ( room_number ), guests ( full_name, phone )')
+    .eq('check_in', date)
+    .neq('status', 'cancelled');
+  if (error) { console.error('getArrivals:', error); return null; }
+  return data.sort((a, b) => (a.rooms?.room_number || 0) - (b.rooms?.room_number || 0));
+}
+
 // ── Special events ───────────────────────────────────────────
 async function getEventsBetween(from, to) {
   const { data, error } = await db

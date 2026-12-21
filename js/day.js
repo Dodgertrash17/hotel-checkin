@@ -68,7 +68,8 @@ function render() {
     evBox.appendChild(div);
   });
 
-  let list = filter === 'all' ? rows : rows.filter(r => r.status === filter);
+  // All rooms always stay on screen; a filter just fades the others.
+  let list = rows;
   if (document.getElementById('sort-by').value === 'status') {
     list = [...list].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.room.room_number - b.room.room_number);
   }
@@ -79,11 +80,11 @@ function render() {
     listEl.innerHTML = '<p class="state-message">No rooms found. Add the rooms in Supabase.</p>';
     return;
   }
-  if (list.length === 0) {
-    listEl.innerHTML = '<p class="state-message">No rooms match this filter.</p>';
-    return;
-  }
-  list.forEach(r => listEl.appendChild(buildRow(r)));
+  list.forEach(r => {
+    const tile = buildTile(r);
+    if (filter !== 'all' && r.status !== filter) tile.classList.add('faded');
+    listEl.appendChild(tile);
+  });
 }
 
 function renderStrip() {
@@ -116,8 +117,8 @@ function renderFilters(rows) {
   Object.keys(labels).forEach(key => {
     const b = document.createElement('button');
     b.className = 'pill' + (filter === key ? ' active' : '');
-    b.textContent = `${labels[key]} (${counts[key]})`;
-    b.addEventListener('click', () => { filter = key; render(); });
+    b.innerHTML = `${key === 'all' ? '' : `<i class="key ${ROOM_STATUS[key].cls}"></i>`}${escapeHtml(labels[key])} (${counts[key]})`;
+    b.addEventListener('click', () => { filter = filter === key ? 'all' : key; render(); });
     wrap.appendChild(b);
   });
 }
@@ -129,91 +130,82 @@ function featureText(room) {
   return parts.join(' · ');
 }
 
-function buildRow({ room, booking, status }) {
+function actionBtn(label, handler) {
+  const btn = document.createElement('button');
+  btn.className = 'btn btn-primary btn-sm';
+  btn.textContent = label;
+  btn.addEventListener('click', handler);
+  return btn;
+}
+
+// One room as a grid tile (keeps the Southwest look: fare tag, big
+// room number, date ➤ date, price box on the right)
+function buildTile({ room, booking, status }) {
   const st = ROOM_STATUS[status];
   const roomUrl = `room.html?room=${encodeURIComponent(room.room_number)}&date=${selectedDate}`;
+  const today = localDateStr();
 
-  const row = document.createElement('div');
-  row.className = `room-row ${st.cls}`;
-  row.tabIndex = 0;
-  row.setAttribute('role', 'link');
-  row.addEventListener('click', e => { if (!e.target.closest('button,a')) location.href = roomUrl; });
-  row.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === row) location.href = roomUrl; });
+  const tile = document.createElement('div');
+  tile.className = `room-tile ${st.cls}`;
+  tile.tabIndex = 0;
+  tile.setAttribute('role', 'link');
+  tile.setAttribute('aria-label', `Room ${room.room_number}: ${st.label}`);
+  tile.addEventListener('click', e => { if (!e.target.closest('button,a')) location.href = roomUrl; });
+  tile.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tile) location.href = roomUrl; });
 
-  // Column 1: tag + room number (like the fare tag + flight times)
-  let middle, right;
+  let body, price;
   if (status === 'down') {
-    middle = `
-      <div class="rr-guest">Out of service</div>
-      <div class="rr-sub">${escapeHtml(room.out_of_service_note || 'Room is down')}</div>`;
-    right = `<div class="rr-fare unavailable">Unavailable</div>`;
+    body = `<div class="rt-guest">Out of service</div>
+            <div class="rt-sub">${escapeHtml(room.out_of_service_note || 'Room is down')}</div>`;
+    price = `<span class="rt-unavail">Unavailable</span>`;
   } else if (status === 'cleaning') {
-    middle = `
-      <div class="rr-guest">Needs cleaning</div>
-      <div class="rr-sub">Guest checked out. Mark it clean when housekeeping is done.</div>`;
-    right = `<div class="rr-fare"><span class="rr-price">${money(room.base_price)}</span><span class="rr-sub">per night, tax incl.</span></div>`;
+    body = `<div class="rt-guest">Needs cleaning</div>
+            <div class="rt-sub">Guest checked out</div>`;
+    price = `<span class="rt-price">${money(room.base_price)}</span><span class="rt-sub">/ night</span>`;
   } else if (booking) {
     const p = priceBreakdown(booking);
     const guest = booking.guests ? booking.guests.full_name : 'Unknown guest';
-    const remaining = nightsBetween(selectedDate, booking.check_out);
-    middle = `
-      <div class="rr-guest">${escapeHtml(guest)}</div>
-      <div class="rr-dates">
-        <span class="rr-time">${escapeHtml(shortDate(booking.check_in))}</span>
-        <span class="rr-arrow" aria-hidden="true">&#10148;</span>
-        <span class="rr-time">${escapeHtml(shortDate(booking.check_out))}</span>
-      </div>`;
-    right = `
-      <div class="rr-stops">
-        <div class="rr-big">${p.nights} night${p.nights !== 1 ? 's' : ''}</div>
-        <div class="rr-sub">${status === 'reserved' ? 'arriving ' + escapeHtml(shortDate(booking.check_in)) : remaining + ' left, free ' + escapeHtml(shortDate(booking.check_out))}</div>
-      </div>
-      <div class="rr-fare"><span class="rr-price">${money(p.total)}</span><span class="rr-sub">${escapeHtml(paymentLabel(booking))}</span></div>`;
+    const note = status === 'reserved'
+      ? (booking.check_in === selectedDate ? 'Arriving today' : 'Arriving ' + shortDate(booking.check_in))
+      : `${p.nights} night${p.nights !== 1 ? 's' : ''} · free ${shortDate(booking.check_out)}`;
+    body = `<div class="rt-guest" title="${escapeHtml(guest)}">${escapeHtml(guest)}</div>
+            <div class="rt-dates"><span>${escapeHtml(shortDate(booking.check_in))}</span><span class="rt-arrow" aria-hidden="true">&#10148;</span><span>${escapeHtml(shortDate(booking.check_out))}</span></div>
+            <div class="rt-sub">${escapeHtml(note)}</div>`;
+    price = `<span class="rt-price">${money(p.total)}</span><span class="rt-sub">${escapeHtml(paymentLabel(booking))}</span>`;
   } else {
-    middle = `
-      <div class="rr-guest muted">Open tonight</div>
-      <div class="rr-sub">${escapeHtml(featureText(room))}</div>`;
-    right = `<div class="rr-fare"><span class="rr-price">${money(room.base_price)}</span><span class="rr-sub">per night, tax incl.</span></div>`;
+    body = `<div class="rt-guest muted">Open tonight</div>
+            <div class="rt-sub">${escapeHtml(featureText(room))}</div>`;
+    price = `<span class="rt-price">${money(room.base_price)}</span><span class="rt-sub">/ night, tax incl.</span>`;
   }
 
-  row.innerHTML = `
-    <div class="rr-main">
-      <div class="rr-tagline"><span class="rr-tag">${st.label}</span><span class="rr-type">${escapeHtml(room.room_type)}</span></div>
-      <div class="rr-room">Room ${escapeHtml(room.room_number)}</div>
-      <div class="rr-links"><a href="${roomUrl}">Room details</a></div>
+  tile.innerHTML = `
+    <div class="rt-top">
+      <span class="rt-tag">${st.label}</span>
+      <span class="rt-type">${escapeHtml(room.room_type)}</span>
     </div>
-    <div class="rr-middle">${middle}</div>
-    ${right}`;
+    <div class="rt-room">Room ${escapeHtml(room.room_number)}</div>
+    <div class="rt-body">${body}</div>
+    <div class="rt-foot"><div class="rt-fare">${price}</div><div class="rt-action"></div></div>`;
 
+  const action = tile.querySelector('.rt-action');
   if (status === 'cleaning') {
-    const btn = document.createElement('button');
-    btn.className = 'btn btn-primary btn-sm';
-    btn.textContent = 'Mark Clean';
-    btn.addEventListener('click', async () => {
+    action.appendChild(actionBtn('Mark Clean', async () => {
       const err = await setRoomCleaning(room.id, false);
       if (err) { alert('Could not update room: ' + err); return; }
       room.needs_cleaning = false;
       render();
-    });
-    row.querySelector('.rr-fare').appendChild(btn);
-  } else if (status === 'available') {
-    const btn = document.createElement('button');
-    btn.className = 'btn btn-primary btn-sm';
-    btn.textContent = 'Book';
-    btn.addEventListener('click', () => openBookingModal(room, selectedDate, load));
-    row.querySelector('.rr-fare').appendChild(btn);
-  } else if (status === 'reserved' && booking.check_in <= localDateStr() && selectedDate === localDateStr()) {
-    const btn = document.createElement('button');
-    btn.className = 'btn btn-primary btn-sm';
-    btn.textContent = 'Check In';
-    btn.addEventListener('click', async () => {
+    }));
+  } else if (status === 'available' && selectedDate >= today) {
+    action.appendChild(actionBtn('Book', () => openBookingModal(room, selectedDate, async () => { await load(); refreshArrivals(); })));
+  } else if (status === 'reserved' && booking.check_in <= today && selectedDate === today) {
+    action.appendChild(actionBtn('Check In', async () => {
       const err = await checkInBooking(booking.id);
       if (err) { alert('Could not check in: ' + err); return; }
-      load();
-    });
-    row.querySelector('.rr-fare').appendChild(btn);
+      await load();
+      refreshArrivals();
+    }));
   }
-  return row;
+  return tile;
 }
 
 // ── Controls ─────────────────────────────────────────────────
