@@ -78,7 +78,9 @@ async function load() {
     return;
   }
 
-  const booking = roomBookings.find(b => bookingHoldsDate(b, selectedDate)) || null;
+  // A guest leaving today still holds the room until 11:00 AM
+  const dueOut  = roomBookings.find(b => departingToday(b, selectedDate)) || null;
+  const booking = dueOut || roomBookings.find(b => bookingHoldsDate(b, selectedDate)) || null;
   const status  = roomStatusOn(room, booking, selectedDate);
   const st      = ROOM_STATUS[status];
 
@@ -136,6 +138,14 @@ function renderStatusCard(room, booking, status, roomBookings) {
       <p class="big">Room is down</p>
       <p>${escapeHtml(room.out_of_service_note || 'Out of service')}</p>
       <p>Not available to book until it is marked back in service.</p>`;
+    return;
+  }
+  if (booking && departingToday(booking, selectedDate)) {
+    el.innerHTML = `
+      <h2>Room ${n}</h2>
+      <p class="big">Checking out today by 11:00 AM</p>
+      <p>${escapeHtml(booking.guests ? booking.guests.full_name : 'Guest')} stayed ${escapeHtml(shortDate(booking.check_in))} – ${escapeHtml(shortDate(addDays(booking.check_out, -1)))}</p>
+      <p>After checkout the room will need cleaning before the next guest.</p>`;
     return;
   }
   if (status === 'cleaning') {
@@ -412,5 +422,8 @@ function renderHistory(room) {
   }
   listEl.appendChild(bookingTable(rows, true));
 }
+
+// Checkout time (11:00 AM) passed while the page was open
+document.addEventListener('stays-updated', async () => { allRooms = await getAllRooms(); load(); refreshArrivals(); });
 
 init();

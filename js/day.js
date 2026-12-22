@@ -25,7 +25,8 @@ async function init() {
 // ── Data ─────────────────────────────────────────────────────
 async function load() {
   const token = ++loadToken;
-  const from = selectedDate < stripStart ? selectedDate : stripStart;
+  // one day earlier so guests leaving today (before 11 AM) are included
+  const from = addDays(selectedDate < stripStart ? selectedDate : stripStart, -1);
   const stripEnd = addDays(stripStart, 7);
   const to = addDays(selectedDate, 1) > stripEnd ? addDays(selectedDate, 1) : stripEnd;
 
@@ -41,10 +42,14 @@ async function load() {
   render();
 }
 
-function roomsForDate(date) {
+// withDueOut: show a guest who is leaving today as still in the room until
+// 11:00 AM (used for the room grid; the strip counts rooms open tonight).
+function roomsForDate(date, withDueOut = false) {
   return allRooms.map(room => {
-    const booking = bookings.find(b => b.room_id === room.id && bookingHoldsDate(b, date)) || null;
-    return { room, booking, status: roomStatusOn(room, booking, date) };
+    let booking = bookings.find(b => b.room_id === room.id && bookingHoldsDate(b, date)) || null;
+    const dueOut = withDueOut ? bookings.find(b => b.room_id === room.id && departingToday(b, date)) : null;
+    if (dueOut) booking = dueOut;
+    return { room, booking, dueOut: !!dueOut, status: roomStatusOn(room, booking, date) };
   });
 }
 
@@ -55,7 +60,7 @@ function render() {
   document.getElementById('back-cal').href = `index.html?month=${y}-${m}`;
 
   renderStrip();
-  const rows = roomsForDate(selectedDate);
+  const rows = roomsForDate(selectedDate, true);
   renderFilters(rows);
   document.getElementById('day-title').textContent = longDate(selectedDate);
 
@@ -140,13 +145,13 @@ function actionBtn(label, handler) {
 
 // One room as a grid tile (keeps the Southwest look: fare tag, big
 // room number, date ➤ date, price box on the right)
-function buildTile({ room, booking, status }) {
+function buildTile({ room, booking, status, dueOut }) {
   const st = ROOM_STATUS[status];
   const roomUrl = `room.html?room=${encodeURIComponent(room.room_number)}&date=${selectedDate}`;
   const today = localDateStr();
 
   const tile = document.createElement('div');
-  tile.className = `room-tile ${st.cls}`;
+  tile.className = `room-tile ${st.cls}${dueOut ? ' due-out' : ''}`;
   tile.tabIndex = 0;
   tile.setAttribute('role', 'link');
   tile.setAttribute('aria-label', `Room ${room.room_number}: ${st.label}`);
@@ -165,7 +170,8 @@ function buildTile({ room, booking, status }) {
   } else if (booking) {
     const p = priceBreakdown(booking);
     const guest = booking.guests ? booking.guests.full_name : 'Unknown guest';
-    const note = status === 'reserved'
+    const note = dueOut ? 'Checking out today by 11:00 AM'
+      : status === 'reserved'
       ? (booking.check_in === selectedDate ? 'Arriving today' : 'Arriving ' + shortDate(booking.check_in))
       : `${p.nights} night${p.nights !== 1 ? 's' : ''} · free ${shortDate(booking.check_out)}`;
     body = `<div class="rt-guest" title="${escapeHtml(guest)}">${escapeHtml(guest)}</div>
@@ -197,6 +203,15 @@ function buildTile({ room, booking, status }) {
     }));
   } else if (status === 'available' && selectedDate >= today) {
     action.appendChild(actionBtn('Book', () => openBookingModal(room, selectedDate, async () => { await load(); refreshArrivals(); })));
+  } else if (dueOut) {
+    action.appendChild(actionBtn('Check Out', async () => {
+      const name = booking.guests ? booking.guests.full_name : 'this guest';
+      if (!confirm(`Check out ${name} from Room ${room.room_number}? The room will need cleaning.`)) return;
+      const err = await checkOutBooking(booking);
+      if (err) { alert('Error checking out: ' + err); return; }
+      room.needs_cleaning = true;
+      await load();
+    }));
   } else if (status === 'reserved' && booking.check_in <= today && selectedDate === today) {
     action.appendChild(actionBtn('Check In', async () => {
       const err = await checkInBooking(booking.id);
@@ -212,5 +227,8 @@ function buildTile({ room, booking, status }) {
 document.getElementById('strip-prev').addEventListener('click', () => { stripStart = addDays(stripStart, -7); load(); });
 document.getElementById('strip-next').addEventListener('click', () => { stripStart = addDays(stripStart, 7); load(); });
 document.getElementById('sort-by').addEventListener('change', render);
+
+// Checkout time (11:00 AM) passed while the page was open
+document.addEventListener('stays-updated', async () => { allRooms = await getAllRooms(); load(); refreshArrivals(); });
 
 init();

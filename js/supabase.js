@@ -65,7 +65,70 @@ async function requireSession() {
     window.location.replace('login.html');
     return null;
   }
+  await autoCheckoutPastStays();
+  scheduleCheckoutSweep();
   return data.session;
+}
+
+// ── 11:00 AM checkout ────────────────────────────────────────
+//  A night's stay ends at 11:00 AM (motel local time = this computer's
+//  clock) on the departure day. Until then the guest still holds the
+//  room; after that the stay is checked out automatically and the room
+//  needs cleaning until staff press "Mark Clean".
+const CHECKOUT_HOUR = 11;
+
+function pastCheckoutTime(now = new Date()) {
+  return now.getHours() >= CHECKOUT_HOUR;
+}
+
+function isInHouse(b) {
+  return b.status === 'confirmed' || b.status === 'long-stay';
+}
+
+// Guest due out today who may still be in the room (before 11:00 AM)
+function departingToday(b, date) {
+  return isInHouse(b) && b.check_out === date && date === localDateStr() && !pastCheckoutTime();
+}
+
+// Check out every in-house stay whose checkout time has passed, and mark
+// recently vacated rooms as needing cleaning. Returns how many changed.
+async function autoCheckoutPastStays() {
+  const today = localDateStr();
+  let q = db.from('bookings').select('id, room_id, check_out').in('status', ['confirmed', 'long-stay']);
+  q = pastCheckoutTime() ? q.lte('check_out', today) : q.lt('check_out', today);
+  const { data, error } = await q;
+  if (error) { console.error('autoCheckoutPastStays:', error); return 0; }
+  if (data.length === 0) return 0;
+
+  const { error: upErr } = await db
+    .from('bookings')
+    .update({ status: 'checked-out' })
+    .in('id', data.map(b => b.id))
+    .in('status', ['confirmed', 'long-stay']);
+  if (upErr) { console.error('autoCheckoutPastStays (update):', upErr); return 0; }
+
+  // Only rooms left in the last day need cleaning; very old stays that were
+  // never checked out just get closed.
+  const dirty = [...new Set(data.filter(b => b.check_out >= addDays(today, -1)).map(b => b.room_id))];
+  if (dirty.length) {
+    const { error: roomErr } = await db.from('rooms').update({ needs_cleaning: true }).in('id', dirty);
+    if (roomErr) console.error('autoCheckoutPastStays (rooms):', roomErr);
+  }
+  return data.length;
+}
+
+// If the page stays open past 11:00 AM, run the checkout and tell the page
+// (pages listen for the 'stays-updated' event and reload their data).
+function scheduleCheckoutSweep() {
+  const now = new Date();
+  const next = new Date(now);
+  next.setHours(CHECKOUT_HOUR, 0, 30, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  setTimeout(async () => {
+    await autoCheckoutPastStays();
+    document.dispatchEvent(new CustomEvent('stays-updated'));
+    scheduleCheckoutSweep();
+  }, next - now);
 }
 
 // Sign out after 10 minutes without activity
